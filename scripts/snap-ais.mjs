@@ -108,7 +108,31 @@ const dtP = (async () => {
     console.log('digitraffic: судов', meta.length);
   } catch (e) { console.log('digitraffic недоступен', e.message); }
 })();
-await Promise.all([asP, kvP, dtP, catP]);
+// 3d) BarentsWatch (Kystverket, Норвегия) — последние позиции за 24 ч, только пассажирские (тип 60–69).
+// Доступ: client_credentials, секреты BW_CLIENT_ID / BW_CLIENT_SECRET. Токен и секреты в лог не попадают.
+let bwN = 0;
+const bwP = (async () => {
+  const id = (process.env.BW_CLIENT_ID || '').trim(), sec = (process.env.BW_CLIENT_SECRET || '').trim();
+  if (!id || !sec) { console.log('barentswatch: доступ не задан'); return; }
+  try {
+    const tr = await fetch('https://id.barentswatch.no/connect/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: id, client_secret: sec, scope: 'ais', grant_type: 'client_credentials' }), signal: AbortSignal.timeout(30000) });
+    if (!tr.ok) { console.log('barentswatch: токен не выдан, HTTP', tr.status); return; }
+    const tok = (await tr.json()).access_token; if (!tok) { console.log('barentswatch: токен не выдан'); return; }
+    const r = await fetch('https://live.ais.barentswatch.no/v1/latest/combined', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modelType: 'Full', modelFormat: 'Json', shipTypes: [60, 61, 62, 63, 64, 65, 66, 67, 68, 69] }), signal: AbortSignal.timeout(90000) });
+    if (!r.ok) { console.log('barentswatch: данные не получены, HTTP', r.status); return; }
+    const a = await r.json();
+    for (const v of Array.isArray(a) ? a : []) {
+      const len = +v.shipLength || ((+v.dimensionA || 0) + (+v.dimensionB || 0));
+      setStat(v.mmsi, v.name || '', +v.shipType || 0, len);
+      const ts = Date.parse(v.msgtime) / 1000 | 0;
+      if (v.latitude != null && v.longitude != null && ts) { setPos(v.mmsi, +v.latitude, +v.longitude, ts, +v.courseOverGround || 0, +v.speedOverGround || 0, 'kv', v.name || ''); bwN++; }
+    }
+    console.log('barentswatch: пассажирских судов', bwN);
+  } catch (e) { console.log('barentswatch недоступен', e.name); }
+})();
+await Promise.all([asP, kvP, dtP, bwP, catP]);
 
 // 4) Отбор круизных лайнеров
 const FERRY = /\b(STENA|TALLINK|SILJA|VIKING (GRACE|GLORY|CINDERELLA|XPRS|AMORELLA|MARIELLA)|COLOR (MAGIC|FANTASY)|MOBY|GNV|CRUISE (ROMA|BARCELONA|SARDEGNA|OLBIA|BONARIA|SMERALDA|EUROPA)|FINN|DFDS|BRITTANY|PONT AVEN|IRISH|ULYSSES|W B YEATS|SPIRIT OF (BRITAIN|FRANCE)|PRIDE OF (KENT|CANTERBURY|ROTTERDAM|HULL|BRUGES)|TIRRENIA|CORSICA|MINOAN|ANEK|SUPERFAST|BLUE STAR|HELLENIC|LA SUPERBA|LA SUPREMA|EXCELLENT|MEGA (SMERALDA|EXPRESS)|PEARL SEAS|AURELIA|HURRICANE)\b/;
@@ -131,5 +155,7 @@ let kept = 0;
 for (const [k, r] of Object.entries(prev)) if (!ships[k]) { ships[k] = [r[0], r[1], r[2], r[3], r[4], r[5], r[6] === 'kv' || r[6] === 'dt' ? r[6] : 'as', lineOf.get(k) || r[7] || '', catVoy.get(k) || null]; kept++; }
 const n = Object.keys(ships).length;
 fs.mkdirSync('out', { recursive: true });
-fs.writeFileSync('out/cruise-ais.json', JSON.stringify({ at: new Date().toISOString(), src: 'aisstream.io + kystverket.no + digitraffic.fi', ships }));
+fs.writeFileSync('out/cruise-ais.json', JSON.stringify({ at: new Date().toISOString(), src: 'aisstream.io + barentswatch.no/kystverket.no + digitraffic.fi', ships }));
+const bwShips = Object.values(ships).filter(r => r[6] === 'kv').length;
+console.log(`из Норвегии (BarentsWatch/Kystverket): ${bwShips}`);
 console.log(`лайнеров: ${n} (свежих ${n - kept}: флоты ${fromFleet}, каталоги ${fromCat}, по типу/длине ${fromType}, по MMSI из прошлых ${fromCache}; из прошлого снимка ${kept}) · с рейсом из каталога: ${Object.values(ships).filter(r => r[8]).length}`);

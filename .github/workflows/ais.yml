@@ -1,5 +1,5 @@
 # Живые координаты круизных лайнеров для карты letimdo.ru/lab/puteshestvie/kruizy/.
-# Каждый час 9 минут слушаем бесплатные сети AIS (aisstream.io, Kystverket, Digitraffic), позиции копятся до 24 ч
+# Каждый час 9 минут слушаем бесплатные сети AIS (aisstream.io, BarentsWatch/Kystverket, Digitraffic), позиции копятся до 24 ч
 # и уходят на сайт с подписью HMAC. Запуск только по расписанию и вручную владельцем: события pull_request /
 # pull_request_target не используются, поэтому запросы на слияние (в т.ч. из форков) ничего не запускают и секретов не получают.
 name: cruise-ais
@@ -22,7 +22,7 @@ jobs:
         with: { node-version: '22' }
       - run: npm install --no-audit --no-fund --no-save ws@8
       - name: Координаты лайнеров
-        env: { AISSTREAM_KEY: '${{ secrets.AISSTREAM_KEY }}', AIS_LISTEN_S: '540', LD_CAT_SHARD: '${{ vars.LD_CAT_SHARD }}' }
+        env: { AISSTREAM_KEY: '${{ secrets.AISSTREAM_KEY }}', AIS_LISTEN_S: '540', LD_CAT_SHARD: '${{ vars.LD_CAT_SHARD }}', BW_CLIENT_ID: '${{ secrets.BW_CLIENT_ID }}', BW_CLIENT_SECRET: '${{ secrets.BW_CLIENT_SECRET }}' }
         run: mkdir -p out && node scripts/snap-ais.mjs
       - name: Отправка на сайт
         env: { LD_INGEST_KEY: '${{ secrets.LD_INGEST_KEY }}' }
