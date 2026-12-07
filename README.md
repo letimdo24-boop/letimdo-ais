@@ -1,6 +1,6 @@
 # letimdo-ais — живые координаты круизных лайнеров
 
-Сборщик для карты круизов [letimdo.ru/lab/puteshestvie/kruizy/](https://letimdo.ru/lab/puteshestvie/kruizy/).
+Сборщик для карты круизов [letimdo.ru/puteshestvie/kruizy/](https://letimdo.ru/puteshestvie/kruizy/).
 
 - Каждый час (`.github/workflows/ais.yml`, в :15) `scripts/snap-ais.mjs` 9 минут (`AIS_LISTEN_S=540`) слушает бесплатные сети AIS:
   - [aisstream.io](https://aisstream.io) — секрет `AISSTREAM_KEY`;

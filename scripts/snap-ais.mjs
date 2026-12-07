@@ -1,4 +1,4 @@
-// Живые координаты круизных лайнеров для карты letimdo.ru/lab/puteshestvie/kruizy/.
+// Живые координаты круизных лайнеров для карты letimdo.ru/puteshestvie/kruizy/.
 // Берём ВСЕ круизные лайнеры мира, которые видны бесплатным сетям AIS:
 //   • aisstream.io (секрет AISSTREAM_KEY; наземные станции по всему миру — побережья и порты);
 //   • Kystverket, Норвегия (открытый поток NMEA 153.44.253.27:5631, NLOD, без регистрации);
@@ -7,7 +7,7 @@
 // либо пассажирское судно (тип AIS 60–69) длиной от 200 м, если это не паром.
 // Короткие/общие имена (VISTA, AURORA…) принимаем только при подтверждении типом/длиной или по MMSI из прошлых запусков.
 // Снимки копятся: позиции из прошлого снимка держим до 24 ч (на карте показывается возраст).
-// Итог: out/cruise-ais.json → push.py ais → lab/assets/data/cruise-ais.json. Ключи нигде не печатаются.
+// Итог: out/cruise-ais.json → push.py ais → assets/data/cruise-ais.json. Ключи нигде не печатаются.
 import fs from 'node:fs';
 import net from 'node:net';
 import WebSocket from 'ws';
@@ -32,13 +32,13 @@ const SHARD = (process.env.LD_CAT_SHARD || '').trim();   // шаблон адр�
 if (SHARD) for (let n = 1; n <= 6; n++) { try { const s = await j(SITE + SHARD.replace('{n}', n)); (s.voyages || []).forEach(v => cat0.add(norm(v[1]))); } catch (e) {} }
 try { const e = await j(`${SITE}/api/cruises-ext.php?x=1&xv=2`, 60000); (e.items || []).forEach(i => { const m = /^wc(\d+)-(\d{4}-\d{2}-\d{2})$/.exec(String(i.id)); if (m && i.price_pp) takeVoy(norm(i.ship), ['wc', m[1], m[2], +i.nights || 0, String(i.city || ''), String(i.title || ''), Math.round(i.price_pp), String(i.photo || ''), 'sea']); else if (i.ship) catVoy.has(norm(i.ship)) || cat0.add(norm(i.ship)); }); } catch (e) {}
 for (const kind of ['sea', 'river']) for (let p = 1; p <= (kind === 'sea' ? 30 : 8); p++) {
-  try { const s = await j(`${SITE}/lab/api/v1/cruises/search?kind=${kind}&sort=date&page=${p}`); (s.items || []).forEach(i => { const pp = Math.round(i.price_pp || i.list_price_from || 0); if (i.ship && pp) takeVoy(norm(i.ship), ['if', String(i.id), String(i.start).slice(0, 10), +i.nights || 0, String(i.city || ''), String(i.title || ''), pp, String(i.photo || ''), kind]); }); } catch (e) {}
+  try { const s = await j(`${SITE}/api/v1/cruises/search?kind=${kind}&sort=date&page=${p}`); (s.items || []).forEach(i => { const pp = Math.round(i.price_pp || i.list_price_from || 0); if (i.ship && pp) takeVoy(norm(i.ship), ['if', String(i.id), String(i.start).slice(0, 10), +i.nights || 0, String(i.city || ''), String(i.title || ''), pp, String(i.photo || ''), kind]); }); } catch (e) {}
 }
 catNames = new Set([...cat0, ...catVoy.keys()]); catNames.delete('');
 console.log('имён: флоты', lineOf.size, '· каталоги', catNames.size, '· рейсов для подсказки', catVoy.size);
 
 // 2) Прошлый снимок: подтверждённые MMSI и позиции не старше суток
-try { const p = await j(`${SITE}/lab/assets/data/cruise-ais.json?t=${Date.now()}`); for (const [k, r] of Object.entries(p.ships || {})) { if (r[5]) okMMSI.set(r[5], k); if (now() - r[2] < KEEP_H * 3600) prev[k] = r; } } catch (e) {}
+try { const p = await j(`${SITE}/assets/data/cruise-ais.json?t=${Date.now()}`); for (const [k, r] of Object.entries(p.ships || {})) { if (r[5]) okMMSI.set(r[5], k); if (now() - r[2] < KEEP_H * 3600) prev[k] = r; } } catch (e) {}
 console.log('из прошлого снимка: позиций', Object.keys(prev).length, '· MMSI', okMMSI.size);
 
 })();
