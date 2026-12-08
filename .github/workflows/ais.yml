@@ -3,9 +3,9 @@
 # и уходят на сайт с подписью HMAC. Запуск только по расписанию и вручную владельцем: события pull_request /
 # pull_request_target не используются, поэтому запросы на слияние (в т.ч. из форков) ничего не запускают и секретов не получают.
 name: cruise-ais
+# GB-101: расписание отключено — позиции лайнеров теперь собирает Smartape (data-live) по требованию.
+# Ручной запуск (workflow_dispatch) больше ничего не отправляет на хостинг.
 on:
-  schedule:
-    - cron: '15 * * * *'   # каждый час
   workflow_dispatch:
 concurrency: ais
 permissions:
@@ -24,6 +24,5 @@ jobs:
       - name: Координаты лайнеров
         env: { AISSTREAM_KEY: '${{ secrets.AISSTREAM_KEY }}', AIS_LISTEN_S: '540', LD_CAT_SHARD: '${{ vars.LD_CAT_SHARD }}', BW_CLIENT_ID: '${{ secrets.BW_CLIENT_ID }}', BW_CLIENT_SECRET: '${{ secrets.BW_CLIENT_SECRET }}' }
         run: mkdir -p out && node scripts/snap-ais.mjs
-      - name: Отправка на сайт
-        env: { LD_INGEST_KEY: '${{ secrets.LD_INGEST_KEY }}' }
-        run: python3 scripts/push.py out/cruise-ais.json
+      - name: Отправка на сайт отключена (GB-101)
+        run: echo "Позиции лайнеров собирает Smartape; на хостинг ничего не отправляется."
